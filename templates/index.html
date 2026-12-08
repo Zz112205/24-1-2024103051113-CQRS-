@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}全部问题{% endblock %}
+
+{% block body %}
+{% if error %}<div class="alert">{{ error }}</div>{% endif %}
+
+<div class="layout">
+  <div>
+    <form class="card ask" action="{{ url_for('command.create_question') }}" method="post">
+      <input type="text" name="title" maxlength="80" placeholder="写下你的问题标题（不超过 80 字）" required>
+      <textarea name="content" placeholder="补充问题描述，让人更容易理解…" required></textarea>
+      <div class="row">
+        <input class="grow" type="text" name="tags" placeholder="标签，用逗号分隔，如：数据库, 缓存">
+        <button class="primary" type="submit">发布提问</button>
+      </div>
+    </form>
+
+    <div class="list-head">全部问题 <span>共 {{ pager.total }} 条 · 按热度排序</span></div>
+
+    {% for d in docs %}
+    <article class="card q">
+      <h2><a href="{{ url_for('query.detail', qid=d['_id']) }}">{{ d['title'] }}</a></h2>
+      {% if d['summary'] %}<p class="summary">{{ d['summary'] }}</p>{% endif %}
+      {% if d['tags'] %}
+      <div class="tags">
+        {% for t in d['tags'] %}<span class="tag">{{ t }}</span>{% endfor %}
+      </div>
+      {% endif %}
+      <div class="meta">
+        <span>{{ d['answer_count'] }} 回答</span>
+        <span>▲ {{ d['up_count'] }}</span>
+        <span>▼ {{ d['down_count'] }}</span>
+        <span class="hot">热度 {{ d['hot'] }}</span>
+        <span class="who">{{ d['author'] }}</span>
+      </div>
+    </article>
+    {% else %}
+    <div class="card empty">读模型里还没有问题，先在上面发一条。</div>
+    {% endfor %}
+
+    <div class="pager">
+      {% if pager.has_prev %}<a href="{{ url_for('query.index', page=pager.page - 1) }}">上一页</a>{% endif %}
+      <span class="cur">第 {{ pager.page }} / {{ pager.pages }} 页</span>
+      {% if pager.has_next %}<a href="{{ url_for('query.index', page=pager.page + 1) }}">下一页</a>{% endif %}
+    </div>
+  </div>
+
+  <aside class="side">
+    <div class="card">
+      <h3>热门标签</h3>
+      {% if hot_tags %}
+      <ul>
+        {% for t in hot_tags %}
+        <li><a href="{{ url_for('query.search', q=t['tag']) }}">{{ t['tag'] }}</a><span>{{ t['questions'] }}</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="empty" style="padding:16px 0">暂无标签</div>
+      {% endif %}
+    </div>
+    <div class="card">
+      <h3>这个演示在跑什么</h3>
+      <ul>
+        <li><span>写入</span><span>MySQL 事务</span></li>
+        <li><span>事件</span><span>Outbox 表</span></li>
+        <li><span>读取</span><span>MongoDB 宽文档</span></li>
+      </ul>
+      <p style="font-size:12px;color:#9aa7b8;margin:10px 0 0">
+        页面上的数字全部来自读模型，和 MySQL 的偏差可以在<a href="{{ url_for('query.admin') }}">运维页</a>对账。
+      </p>
+    </div>
+  </aside>
+</div>
+{% endblock %}

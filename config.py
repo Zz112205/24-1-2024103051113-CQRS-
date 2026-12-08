@@ -23,6 +23,7 @@ MONGO_DB = os.getenv("MONGO_DB", "zhihu_nosql")
 
 # ---------- 集合名 ----------
 COLL_QWIDE = "question_wide"      # 问题宽文档（首页、检索、详情的唯一读源）
+COLL_ANSWERS = "answer_read"      # 回答明细（详情页“展开全部回答”的唯一读源）
 COLL_TAGS = "tag_stats"           # 标签统计
 COLL_CKPT = "projection_checkpoint"  # 投影断点
 

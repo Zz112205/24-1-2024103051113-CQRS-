@@ -57,8 +57,13 @@ def index_env():
     need = {"idx_text_title_summary", "idx_hot_desc", "idx_tags", "idx_grams"}
     missing = need - set(idx)
     if missing:
-        raise RuntimeError(f"缺少索引: {missing}")
-    return f"question_wide 索引齐全: {idx}"
+        raise RuntimeError(f"question_wide 缺少索引: {missing}")
+
+    a = db.mongo_db()[db.config.COLL_ANSWERS]
+    aidx = [i["name"] for i in a.list_indexes()]
+    if "idx_qid_up" not in aidx:
+        raise RuntimeError("answer_read 缺少 idx_qid_up 索引")
+    return f"question_wide 索引齐全: {idx} | answer_read: {aidx}"
 
 
 def main():

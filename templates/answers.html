@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}全部回答{% endblock %}
+
+{% block body %}
+<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:16px">
+  <div>
+    <div style="font-size:12px;color:#8a94a6;margin-bottom:4px">全部回答</div>
+    <a href="{{ url_for('query.detail', qid=qid) }}" style="font-size:17px;font-weight:600">{{ doc['title'] }}</a>
+  </div>
+  <a class="ghost" href="{{ url_for('query.detail', qid=qid) }}">回到问题</a>
+</div>
+
+{% for a in rows %}
+<div class="card answer">
+  <div class="who">#{{ a['_id'] }} · {{ a['author'] }} · {{ a['created_at'].strftime('%Y-%m-%d %H:%M') if a['created_at'] else '' }}</div>
+  <div class="text">{{ a['content'] }}</div>
+  <div class="foot">
+    <form action="{{ url_for('command.vote') }}" method="post">
+      <input type="hidden" name="target_type" value="answer">
+      <input type="hidden" name="target_id" value="{{ a['_id'] }}">
+      <input type="hidden" name="direction" value="1">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <button class="vote-btn up" type="submit">▲ {{ a['up_count'] }}</button>
+    </form>
+    <form action="{{ url_for('command.vote') }}" method="post">
+      <input type="hidden" name="target_type" value="answer">
+      <input type="hidden" name="target_id" value="{{ a['_id'] }}">
+      <input type="hidden" name="direction" value="-1">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <button class="vote-btn down" type="submit">▼ {{ a['down_count'] }}</button>
+    </form>
+  </div>
+</div>
+{% else %}
+<div class="card empty">这个问题的回答还没有投影过来。</div>
+{% endfor %}
+
+<div class="pager">
+  {% if pager.has_prev %}
+  <a href="{{ url_for('query.answers', qid=qid, page=pager.page - 1) }}">上一页</a>
+  {% endif %}
+  <span class="cur">第 {{ pager.page }} / {{ pager.pages }} 页 · 共 {{ pager.total }} 条</span>
+  {% if pager.has_next %}
+  <a href="{{ url_for('query.answers', qid=qid, page=pager.page + 1) }}">下一页</a>
+  {% endif %}
+</div>
+{% endblock %}

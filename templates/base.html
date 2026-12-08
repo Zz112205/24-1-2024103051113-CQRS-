@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}问答{% endblock %} · 知问 CQRS</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('query.index') }}">知问<span>CQRS</span></a>
+  <form class="searchbar" action="{{ url_for('query.search') }}" method="get">
+    <input name="q" value="{{ request.args.get('q', '') }}" placeholder="搜索问题标题或摘要…">
+    <button type="submit">搜索</button>
+  </form>
+  <form class="nickbar" action="{{ url_for('set_nick') }}" method="get">
+    <input name="nickname" value="{{ request.cookies.get('nickname', '游客') }}" maxlength="32" title="昵称即身份">
+    <button type="submit">切换</button>
+  </form>
+</header>
+
+<main class="page">
+  {% block body %}{% endblock %}
+</main>
+
+<footer class="footer">
+  写侧 MySQL 权威库 · Outbox 事件 · 读侧 MongoDB 物化视图 ·
+  <a href="{{ url_for('query.admin') }}">运维 / 对账</a>
+</footer>
+</body>
+</html>

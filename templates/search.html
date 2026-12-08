@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}搜索{% endblock %}
+
+{% block body %}
+{% if error %}<div class="alert">{{ error }}</div>{% endif %}
+
+<div class="list-head">
+  {% if kw %}“{{ kw }}” 的搜索结果 <span>共 {{ pager.total }} 条 · 按相关度排序</span>
+  {% else %}<span>在上方输入关键词开始搜索（标题与摘要都参与匹配）</span>{% endif %}
+</div>
+
+{% for d in docs %}
+<article class="card q">
+  <h2><a href="{{ url_for('query.detail', qid=d['_id']) }}">{{ d['title'] }}</a></h2>
+  {% if d['summary'] %}<p class="summary">{{ d['summary'] }}</p>{% endif %}
+  <div class="meta">
+    <span>{{ d['answer_count'] }} 回答</span>
+    <span>▲ {{ d['up_count'] }}</span>
+    <span class="hot">相关度 {{ d['score'] }}</span>
+    <span class="who">{{ d['author'] }}</span>
+  </div>
+</article>
+{% else %}
+{% if kw %}<div class="card empty">没有匹配的问题，换个词试试。</div>{% endif %}
+{% endfor %}
+
+{% if kw %}
+<div class="pager">
+  {% if pager.has_prev %}
+  <a href="{{ url_for('query.search', q=kw, page=pager.page - 1) }}">上一页</a>
+  {% endif %}
+  <span class="cur">第 {{ pager.page }} / {{ pager.pages }} 页</span>
+  {% if pager.has_next %}
+  <a href="{{ url_for('query.search', q=kw, page=pager.page + 1) }}">下一页</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

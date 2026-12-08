@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}运维与对账{% endblock %}
+
+{% block body %}
+<div class="stat-grid">
+  <div class="stat">
+    <div class="k">权威库问题数（MySQL）</div>
+    <div class="v">{{ report['questions'] }}</div>
+  </div>
+  <div class="stat">
+    <div class="k">读模型文档数（MongoDB）</div>
+    <div class="v">{{ total_wide }}</div>
+  </div>
+  <div class="stat">
+    <div class="k">待投递事件</div>
+    <div class="v">{{ pending }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
+    <div>
+      <div style="font-size:16px;font-weight:600;margin-bottom:4px">
+        计数对账：
+        {% if report['ok'] %}<span class="ok">完全一致</span>
+        {% else %}<span class="bad">{{ report['problems']|length }} 处不一致</span>{% endif %}
+      </div>
+      <div style="font-size:13px;color:#8a94a6">
+        比对 {{ report['checked'] }} 条文档 · 口径：MySQL v_question_truth 反算 vs MongoDB 宽文档
+      </div>
+    </div>
+    <div class="row">
+      <form action="{{ url_for('query.retry') }}" method="post" style="display:inline">
+        <button class="ghost" type="submit">重投失败事件</button>
+      </form>
+      <form action="{{ url_for('query.rebuild') }}" method="post" style="display:inline">
+        <button class="primary" type="submit">一键重建读模型</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if report['problems'] %}
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>qid</th><th>字段</th><th>MySQL（权威）</th><th>MongoDB（读模型）</th></tr>
+    </thead>
+    <tbody>
+      {% for p in report['problems'] %}
+      <tr>
+        <td>{{ p['qid'] }}</td>
+        <td>{{ p['field'] }}</td>
+        <td>{{ p['mysql'] }}</td>
+        <td class="bad">{{ p['mongo'] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3 style="margin:0 0 10px;font-size:15px">对账说明</h3>
+  <p style="margin:0;font-size:13px;color:#5a6473;line-height:1.9">
+    MySQL 的 <code>v_question_truth</code> 视图直接从 <code>answers</code> / <code>votes</code>
+    流水反算真实计数，不读取 <code>questions</code> 上的冗余字段；MongoDB 的
+    <code>question_wide</code> 是投影结果。两边逐条比对，一旦漂移就能定位到具体问题和字段。
+    “一键重建”会清空读模型、按权威库全量重投影，再自动跑一次对账。
+  </p>
+</div>
+{% endblock %}

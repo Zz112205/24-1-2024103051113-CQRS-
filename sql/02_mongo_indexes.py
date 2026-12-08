@@ -31,10 +31,17 @@ def main():
     t = d[db.config.COLL_TAGS]
     t.create_index([("tag", ASCENDING)], name="uk_tag", unique=True)
 
+    # 回答明细：支撑“展开全部回答”按 qid 过滤 + 高票排序分页
+    a = d[db.config.COLL_ANSWERS]
+    a.create_index(
+        [("qid", ASCENDING), ("up_count", DESCENDING), ("_id", ASCENDING)],
+        name="idx_qid_up",
+    )
+
     d[db.config.COLL_CKPT].create_index([("name", ASCENDING)], name="uk_name", unique=True)
 
     print("集合与索引已建立：")
-    for coll in (q, t, d[db.config.COLL_CKPT]):
+    for coll in (q, a, t, d[db.config.COLL_CKPT]):
         print(f"  {coll.name}: {[i['name'] for i in coll.list_indexes()]}")
 
 

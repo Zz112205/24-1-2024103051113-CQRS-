@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ doc['title'] }}{% endblock %}
+
+{% block body %}
+{% if error %}<div class="alert">{{ error }}</div>{% endif %}
+
+<div class="layout">
+  <div>
+    <article class="card">
+      <h1 class="detail-title">{{ doc['title'] }}</h1>
+      <div class="detail-meta">
+        <span>{{ doc['author'] }}</span>
+        <span>{{ doc['created_at'].strftime('%Y-%m-%d %H:%M') if doc['created_at'] else '' }}</span>
+        <span>{{ doc['answer_count'] }} 回答</span>
+      </div>
+
+      {% if doc['tags'] %}
+      <div class="tags">
+        {% for t in doc['tags'] %}<span class="tag">{{ t }}</span>{% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="detail-content">{{ doc['content'] }}</div>
+
+      <div class="votebar">
+        <form action="{{ url_for('command.vote') }}" method="post">
+          <input type="hidden" name="target_type" value="question">
+          <input type="hidden" name="target_id" value="{{ doc['_id'] }}">
+          <input type="hidden" name="direction" value="1">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button class="vote-btn up" type="submit">▲ 赞同 {{ doc['up_count'] }}</button>
+        </form>
+        <form action="{{ url_for('command.vote') }}" method="post">
+          <input type="hidden" name="target_type" value="question">
+          <input type="hidden" name="target_id" value="{{ doc['_id'] }}">
+          <input type="hidden" name="direction" value="-1">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button class="vote-btn down" type="submit">▼ 反对 {{ doc['down_count'] }}</button>
+        </form>
+        <span style="font-size:12px;color:#9aa7b8">同一方向再点一次即取消</span>
+      </div>
+    </article>
+
+    <form class="card ask" action="{{ url_for('command.create_answer', qid=doc['_id']) }}" method="post">
+      <textarea name="content" placeholder="写下你的回答…" required></textarea>
+      <div class="row" style="justify-content:flex-end">
+        <button class="primary" type="submit">提交回答</button>
+      </div>
+    </form>
+
+    <div class="section-title">高票回答（前 {{ doc['top_answers']|length }} 条）</div>
+
+    {% for a in doc['top_answers'] %}
+    <div class="card answer">
+      <div class="who">{{ a['author'] }} · {{ a['created_at'].strftime('%Y-%m-%d %H:%M') if a['created_at'] else '' }}</div>
+      <div class="text">{{ a['content'] }}</div>
+      <div class="foot">
+        <form action="{{ url_for('command.vote') }}" method="post">
+          <input type="hidden" name="target_type" value="answer">
+          <input type="hidden" name="target_id" value="{{ a['aid'] }}">
+          <input type="hidden" name="direction" value="1">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button class="vote-btn up" type="submit">▲ {{ a['up_count'] }}</button>
+        </form>
+        <form action="{{ url_for('command.vote') }}" method="post">
+          <input type="hidden" name="target_type" value="answer">
+          <input type="hidden" name="target_id" value="{{ a['aid'] }}">
+          <input type="hidden" name="direction" value="-1">
+          <input type="hidden" name="next" value="{{ request.full_path }}">
+          <button class="vote-btn down" type="submit">▼ {{ a['down_count'] }}</button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="card empty">还没有回答，来写第一条。</div>
+    {% endfor %}
+
+    {% if doc['answer_count'] > doc['top_answers']|length %}
+    <div class="pager">
+      <a href="{{ url_for('query.answers', qid=doc['_id']) }}">展开全部 {{ doc['answer_count'] }} 条回答</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <aside class="side">
+    <div class="card">
+      <h3>这条数据的来源</h3>
+      <ul>
+        <li><span>权威计数</span><span>MySQL v_question_truth</span></li>
+        <li><span>展示计数</span><span>MongoDB 宽文档</span></li>
+        <li><span>热度分</span><span>{{ doc['hot'] }}</span></li>
+      </ul>
+      <p style="font-size:12px;color:#9aa7b8;margin:10px 0 0">
+        点赞、回答都只写 MySQL，页面刷新看到的变化由投影器同步过来。
+      </p>
+    </div>
+  </aside>
+</div>
+{% endblock %}
