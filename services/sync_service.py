@@ -10,6 +10,10 @@
 import datetime
 import json
 import re
+import threading
+import time
+
+from pymongo import UpdateOne
 
 import config
 import db
@@ -111,7 +115,7 @@ def build_wide(qid: int):
         "answer_count": answer_count,
         "up_count": up,
         "down_count": down,
-        "hot": config.hot_score(up, answer_count, down),
+        "hot": config.hot_score(up, answer_count, down, q["created_at"]),
         "status": int(q["status"]),
         "top_answers": top,
         "created_at": q["created_at"],
@@ -126,7 +130,8 @@ def project_question(qid: int) -> bool:
     built = build_wide(qid)
     coll = db.qwide()
 
-    if built is None:
+    # 问题被软删除（status=0）或已不存在：读模型同步移除，保证删除也能投影
+    if built is None or int(built[0]["status"]) != 1:
         coll.delete_one({"_id": int(qid)})
         db.mongo_db()[config.COLL_ANSWERS].delete_many({"qid": int(qid)})
         return False
@@ -243,3 +248,72 @@ def reset_stuck_events() -> int:
         return n
     finally:
         conn.close()
+
+
+# --------------------------------------------------------------------------
+# 热度衰减：只更新 hot 字段，不重建整个文档，代价极小
+# --------------------------------------------------------------------------
+def refresh_hot(limit: int = 2000) -> int:
+    coll = db.qwide()
+    now = datetime.datetime.now()
+    ops = []
+
+    cursor = coll.find(
+        {},
+        {"up_count": 1, "answer_count": 1, "down_count": 1, "created_at": 1, "hot": 1},
+    ).limit(limit)
+
+    for d in cursor:
+        h = config.hot_score(
+            int(d.get("up_count", 0)),
+            int(d.get("answer_count", 0)),
+            int(d.get("down_count", 0)),
+            d.get("created_at"),
+            now,
+        )
+        if h != d.get("hot"):
+            ops.append(UpdateOne({"_id": d["_id"]}, {"$set": {"hot": h}}))
+
+    if ops:
+        coll.bulk_write(ops, ordered=False)
+    return len(ops)
+
+
+# --------------------------------------------------------------------------
+# 后台投影线程：写请求只负责“叫一声”，投影与写响应彻底解耦
+# --------------------------------------------------------------------------
+_wake = threading.Event()
+_worker_started = False
+_last_hot = 0.0
+HOT_REFRESH_SECONDS = 60
+
+
+def notify() -> None:
+    """写侧调用：有新事件了，唤醒后台线程立刻投递，不阻塞当前请求。"""
+    _wake.set()
+
+
+def _loop() -> None:
+    global _last_hot
+    while True:
+        try:
+            _wake.wait(timeout=0.5)
+            _wake.clear()
+
+            project_pending(limit=200)
+
+            if time.time() - _last_hot >= HOT_REFRESH_SECONDS:
+                _last_hot = time.time()
+                refresh_hot()
+        except Exception as exc:  # 后台线程不能死，出错就等一秒继续
+            print(f"[投影线程] {type(exc).__name__}: {exc}")
+            time.sleep(1)
+
+
+def start_worker() -> None:
+    """幂等启动：重复调用只会有一个线程。首次循环会立刻刷新一次热度。"""
+    global _worker_started
+    if _worker_started:
+        return
+    _worker_started = True
+    threading.Thread(target=_loop, name="projection-worker", daemon=True).start()

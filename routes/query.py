@@ -1,6 +1,7 @@
 """查询侧（读）：所有页面只读 MongoDB 读模型，不回查 MySQL。"""
 import math
 import re
+import time
 
 from flask import Blueprint, current_app, jsonify, redirect, render_template, request, url_for
 
@@ -63,9 +64,17 @@ def index():
 # --------------------------------------------------------------------------
 @bp.get("/q/<int:qid>")
 def detail(qid):
-    doc = db.qwide().find_one({"_id": qid})
+    # 投影是异步的：刚发完问题跳过来时，读模型可能还差一拍。
+    # 这里做几次极短重试，避免用户看到“问题不存在”，但依然只读 MongoDB。
+    doc = None
+    for _ in range(5):
+        doc = db.qwide().find_one({"_id": qid})
+        if doc:
+            break
+        time.sleep(0.15)
+
     if not doc:
-        return redirect(url_for("query.index", error="问题不存在或尚未投影完成"))
+        return redirect(url_for("query.index", error="问题不存在或已删除"))
     return render_template("detail.html", doc=doc, error=request.args.get("error", ""))
 
 
@@ -181,4 +190,13 @@ def retry():
     sync_service.project_pending()
     if request.is_json:
         return jsonify({"ok": True, "reset": n})
+    return redirect(url_for("query.admin"))
+
+
+@bp.post("/admin/refresh-hot")
+def refresh_hot():
+    """手动触发一次热度重算，演示衰减效果时用。"""
+    n = sync_service.refresh_hot()
+    if request.is_json:
+        return jsonify({"ok": True, "updated": n})
     return redirect(url_for("query.admin"))

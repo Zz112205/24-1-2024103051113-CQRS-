@@ -237,6 +237,8 @@ button.ghost:hover { border-color: var(--blue); color: var(--blue); }
 .vote-btn:hover { border-color: var(--blue); color: var(--blue); }
 .vote-btn.up:hover { border-color: var(--up); color: var(--up); }
 .vote-btn.down:hover { border-color: var(--down); color: var(--down); }
+.vote-btn.danger { color: #b0b8c4; }
+.vote-btn.danger:hover { border-color: #dc2626; color: #dc2626; }
 
 .section-title {
   margin: 26px 0 12px;

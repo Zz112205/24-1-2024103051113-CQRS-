@@ -8,6 +8,7 @@
 """
 import os
 import sys
+import time
 
 import requests
 
@@ -21,6 +22,21 @@ results = []
 def check(name, cond, detail=""):
     results.append((name, bool(cond), detail))
     print(f"[{'PASS' if cond else 'FAIL'}] {name}" + (f" :: {detail}" if detail else ""))
+
+
+def wait_idle(timeout=20):
+    """投影是异步的：断言页面之前，先等后台线程把 outbox 清空。"""
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try:
+            j = requests.get(f"{BASE}/health", timeout=5).json()
+            if j.get("pending_events") == 0:
+                time.sleep(0.15)
+                return True
+        except Exception:
+            pass
+        time.sleep(0.15)
+    return False
 
 
 def post(path, payload):
@@ -89,6 +105,7 @@ def test_f4(qid):
 def test_f5(qid):
     for i in range(24):
         create_answer("验收员C", qid, f"批量回答第 {i + 1} 条，用于验证分页。")
+    wait_idle()
 
     r1 = requests.get(f"{BASE}/q/{qid}/answers", params={"page": 1}, timeout=10)
     n1 = r1.text.count('class="card answer"')
@@ -144,6 +161,27 @@ def test_f8():
           f"HTTP {r2.status_code}")
 
 
+# ---------------------------------------------------------------- 删除问题
+def test_delete():
+    title = PREFIX + "这条问题会被删除"
+    r = create_question("验收员F", title)
+    if r.status_code != 200:
+        check("删除前置：创建成功", False, r.text[:80])
+        return
+    qid = r.json()["qid"]
+    wait_idle()
+
+    d = post(f"/q/{qid}/delete", {"nickname": "验收员F"})
+    wait_idle()
+
+    lst = requests.get(f"{BASE}/", timeout=10).text
+    check("删除后读模型同步消失", d.status_code == 200 and title not in lst,
+          f"HTTP {d.status_code}")
+
+    again = post(f"/q/{qid}/delete", {"nickname": "验收员F"})
+    check("重复删除被拒绝", again.status_code == 400, again.text[:60])
+
+
 # ---------------------------------------------------------------- 清理
 def cleanup():
     import db
@@ -177,13 +215,17 @@ def main():
     if not qid:
         print("F1 未通过，后续用例无法继续。")
         return 1
+    wait_idle()
     test_f2(qid)
+    wait_idle()
     test_f3()
     test_f4(qid)
     test_f5(qid)
     test_f6(qid)
+    wait_idle()
     test_f7()
     test_f8()
+    test_delete()
 
     print("=" * 60)
     passed = sum(1 for _, ok, _ in results if ok)

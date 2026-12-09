@@ -25,9 +25,14 @@ def create_app() -> Flask:
     app.register_blueprint(command_bp)
     app.register_blueprint(query_bp)
 
+    # 后台投影线程：写侧只落库 + 唤醒，投影独立于请求执行
+    sync_service.start_worker()
+
     @app.get("/health")
     def health():
-        """给验收用的健康检查：一次看清两库连通性。"""
+        """给验收用的健康检查：一次看清两库连通性、读模型规模和投影积压。"""
+        from models import mysql_models as m
+
         info = {"mysql": False, "mongo": False, "pending_events": None}
         try:
             conn = db.mysql_conn()
@@ -35,6 +40,7 @@ def create_app() -> Flask:
                 cur.execute("SELECT 1 AS ok")
                 info["mysql"] = cur.fetchone()["ok"] == 1
             conn.close()
+            info["pending_events"] = m.pending_event_count()
         except Exception as exc:
             info["mysql_error"] = str(exc)
         try:

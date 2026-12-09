@@ -32,11 +32,15 @@ def _parse_tags(raw):
 
 
 def _after_write():
-    """写成功立刻投影。投影失败不影响这次写——事件还在 outbox 里，下次会补。"""
+    """写成功只唤醒后台投影线程，不在请求里等投影完成。
+
+    好处是写侧响应不受 MongoDB 和投影耗时影响：投影慢了、挂了，帖子照样发得出去，
+    事件留在 outbox 里等下一轮投递，不会把用户卡在“提交中”。
+    """
     try:
-        sync_service.project_pending()
+        sync_service.notify()
     except Exception as exc:
-        print(f"[投影跳过] {exc}")
+        print(f"[唤醒投影失败] {exc}")
 
 
 def _fail(msg, code=400):
@@ -115,3 +119,22 @@ def vote():
 
     back = request.form.get("next") or url_for("query.index")
     return redirect(back)
+
+
+# --------------------------------------------------------------------------
+# 删除问题（软删除）：权威库置 status=0，读模型由投影器整条移除
+# --------------------------------------------------------------------------
+@bp.post("/q/<int:qid>/delete")
+def delete_question(qid):
+    try:
+        m.delete_question(qid, _nickname())
+    except m.BizError as exc:
+        return _fail(str(exc))
+    except Exception as exc:
+        return _fail(f"删除失败：{exc}", 500)
+
+    _after_write()
+
+    if _wants_json():
+        return jsonify({"ok": True, "qid": qid})
+    return redirect(url_for("query.index"))

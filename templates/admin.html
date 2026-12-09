@@ -30,6 +30,9 @@
       </div>
     </div>
     <div class="row">
+      <form action="{{ url_for('query.refresh_hot') }}" method="post" style="display:inline">
+        <button class="ghost" type="submit">刷新热度</button>
+      </form>
       <form action="{{ url_for('query.retry') }}" method="post" style="display:inline">
         <button class="ghost" type="submit">重投失败事件</button>
       </form>

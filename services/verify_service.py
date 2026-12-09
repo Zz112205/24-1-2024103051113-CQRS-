@@ -16,8 +16,9 @@ def fetch_truth():
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT qid, title, answer_count, up_count, down_count "
-                "FROM v_question_truth ORDER BY qid"
+                "SELECT t.qid, t.title, t.answer_count, t.up_count, t.down_count "
+                "FROM v_question_truth t JOIN questions q ON q.qid = t.qid "
+                "WHERE q.status = 1 ORDER BY t.qid"
             )
             rows = cur.fetchall()
             return {int(r["qid"]): r for r in rows}

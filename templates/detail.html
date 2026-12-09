@@ -38,6 +38,11 @@
           <button class="vote-btn down" type="submit">▼ 反对 {{ doc['down_count'] }}</button>
         </form>
         <span style="font-size:12px;color:#9aa7b8">同一方向再点一次即取消</span>
+        <form action="{{ url_for('command.delete_question', qid=doc['_id']) }}" method="post"
+              onsubmit="return confirm('删除后这个问题会从列表里消失，确定吗？')"
+              style="margin-left:auto">
+          <button class="vote-btn danger" type="submit">删除问题</button>
+        </form>
       </div>
     </article>
 

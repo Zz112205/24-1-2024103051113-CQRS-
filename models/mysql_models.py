@@ -346,3 +346,45 @@ def pending_event_count() -> int:
             return int(cur.fetchone()["c"])
     finally:
         conn.close()
+
+
+# --------------------------------------------------------------------------
+# 删除问题（软删除）：保留流水便于追溯，读模型由投影器同步移除
+# --------------------------------------------------------------------------
+def delete_question(qid: int, nickname: str) -> bool:
+    ensure_user(nickname)
+
+    conn = db.mysql_conn()
+    try:
+        conn.begin()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT status FROM questions WHERE qid = %s FOR UPDATE", (qid,)
+                )
+                row = cur.fetchone()
+                if not row:
+                    raise BizError("问题不存在")
+                if int(row["status"]) != 1:
+                    raise BizError("这个问题已经删除了")
+
+                # 软删除：回答和投票流水保留，读模型里整条文档会被移除
+                cur.execute("UPDATE questions SET status = 0 WHERE qid = %s", (qid,))
+
+                cur.execute(
+                    "INSERT INTO events(event_key, aggregate_id, event_type, payload) "
+                    "VALUES(%s, %s, %s, %s)",
+                    (
+                        f"question_deleted:{qid}:{time.time_ns()}",
+                        str(qid),
+                        "question_deleted",
+                        json.dumps({"qid": qid, "by": nickname}, ensure_ascii=False),
+                    ),
+                )
+            conn.commit()
+            return True
+        except Exception:
+            conn.rollback()
+            raise
+    finally:
+        conn.close()
