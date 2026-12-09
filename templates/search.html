@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}搜索{% endblock %}
 
+{% block backbar %}
+<a class="backlink" href="{{ url_for('query.index') }}">← 返回首页</a>
+{% endblock %}
+
 {% block body %}
 {% if error %}<div class="alert">{{ error }}</div>{% endif %}
 

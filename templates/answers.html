@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}全部回答{% endblock %}
 
+{% block backbar %}
+<a class="backlink" href="{{ url_for('query.index') }}">← 返回首页</a>
+{% endblock %}
+
 {% block body %}
 <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:16px">
   <div>

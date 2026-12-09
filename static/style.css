@@ -111,6 +111,27 @@ a:hover { color: var(--blue-dark); }
   .layout { grid-template-columns: 1fr; }
 }
 
+/* ---------- 返回首页 ---------- */
+.backlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 7px 16px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid #e2e6eb;
+  color: #5a6473;
+  font-size: 14px;
+  box-shadow: 0 1px 2px rgba(18, 18, 18, .04);
+  transition: color .15s, border-color .15s, background .15s;
+}
+.backlink:hover {
+  color: var(--blue);
+  border-color: var(--blue);
+  background: #f5f9ff;
+}
+
 .card {
   background: #fff;
   border-radius: 10px;
